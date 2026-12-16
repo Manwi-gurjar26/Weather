@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar output by weather · KiloWattX</title>
+<meta name="description" content="Weather and solar electricity for any place in India, on any date and time.">
+<link rel="icon" href="/icon.png">
+<link rel="preload" href="/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="sky-sun" viewBox="0 0 32 32"><circle cx="16" cy="16" r="6"/><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M25.2 6.8l-2.1 2.1M8.9 23.1l-2.1 2.1"/></symbol>
+  <symbol id="sky-moon" viewBox="0 0 32 32"><path d="M26 19.5A11 11 0 1 1 12.5 6a9 9 0 0 0 13.500 13.500Z"/></symbol>
+  <symbol id="sky-part" viewBox="0 0 32 32"><path d="M12 3v2.500M4.200 6.200 6 8M2 13.500h2.500M19.800 6.200 18 8M7.500 16a5.500 5.500 0 1 1 9.700-5"/><path d="M11 27h12a5 5 0 0 0 .7-9.950A7 7 0 0 0 10.300 18.100 4.500 4.500 0 0 0 11 27Z"/></symbol>
+  <symbol id="sky-cloud" viewBox="0 0 32 32"><path d="M9 25h14a6 6 0 0 0 .8-11.950A8.500 8.500 0 0 0 7.500 14.300 5.400 5.400 0 0 0 9 25Z"/></symbol>
+  <symbol id="sky-rain" viewBox="0 0 32 32"><path d="M9 20h14a5.500 5.500 0 0 0 .7-10.950A8 8 0 0 0 8.200 10.100 5 5 0 0 0 9 20ZM11 24l-1.500 4M17 24l-1.500 4M23 24l-1.500 4"/></symbol>
+  <symbol id="sky-storm" viewBox="0 0 32 32"><path d="M9 20h14a5.500 5.500 0 0 0 .7-10.950A8 8 0 0 0 8.200 10.100 5 5 0 0 0 9 20ZM17 17l-4 6h5l-3 6"/></symbol>
+  <symbol id="sky-fog" viewBox="0 0 32 32"><path d="M9 17h14a5 5 0 0 0 .7-9.950A7.500 7.500 0 0 0 9.200 8.100 4.500 4.500 0 0 0 9 17ZM5 22h22M9 27h14"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="top">
+    <p class="brand"><span class="logo" aria-hidden="true"></span>KiloWattX</p>
+    <h1>How much electricity will your panels make?</h1>
+    <p class="lead">Any place in India, any date, any time.</p>
+  </header>
+
+  <main>
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Place</legend>
+        <label class="wide">State
+          <select id="state"><option value="">All India</option></select>
+        </label>
+        <div class="field wide">
+          <label for="city">City, town or village</label>
+          <input id="city" type="text" autocomplete="off" spellcheck="false" role="combobox"
+            aria-expanded="false" aria-controls="cities" aria-autocomplete="list">
+          <ul id="cities" role="listbox" aria-label="Matching places" hidden></ul>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>When</legend>
+        <label>Date <input id="date" type="date" required></label>
+        <label>Time <input id="time" type="time" value="12:00" required></label>
+      </fieldset>
+      <fieldset class="three">
+        <legend>Panels <output id="size" for="panels watt"></output></legend>
+        <label>How many <input id="panels" type="number" min="1" step="1" value="10" inputmode="numeric" required></label>
+        <label>Watts each <input id="watt" type="number" min="10" max="1000" step="any" value="550" inputmode="decimal" required></label>
+        <label>Tilt (°) <input id="tilt" type="number" min="0" max="90" step="any" placeholder="Auto" inputmode="decimal"></label>
+      </fieldset>
+      <button type="submit">Show output</button>
+      <p id="error" role="alert" hidden></p>
+    </form>
+
+    <div class="answers">
+      <p id="placeholder" class="waiting">Loading the weather…</p>
+
+      <section id="result" aria-live="polite" hidden>
+        <header>
+          <h2 id="where"></h2>
+          <p id="when"></p>
+          <p id="source"><strong id="mode"></strong> <span id="mode-text"></span></p>
+        </header>
+
+        <div class="output">
+          <dl class="figures">
+            <div><dt id="kw-label"></dt><dd class="number" id="kw"></dd><dd class="usual" id="kw-usual"></dd></div>
+            <div><dt>Whole day</dt><dd class="number" id="units"></dd><dd class="usual" id="units-usual"></dd></div>
+          </dl>
+          <h3 class="hidden-text">Power through the day</h3>
+          <p class="legend" id="day-note"></p>
+          <div id="day-chart" class="chart"></div>
+          <details><summary>Every half hour as a table</summary><div class="scroll"><table id="day-table"></table></div></details>
+        </div>
+
+        <dl class="weather" id="weather"></dl>
+      </section>
+
+      <section id="history" hidden>
+        <div class="title">
+          <h2>Last 12 months</h2>
+          <a id="csv" class="download" download>Download hourly data (CSV)</a>
+        </div>
+        <p class="note" id="history-note"></p>
+        <div id="year-chart" class="chart"></div>
+        <details><summary>Every month as a table</summary><div class="scroll"><table id="year-table"></table></div></details>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>Output = panel size × sun on the panel × 0.78, the share left after normal losses. 1&nbsp;unit&nbsp;=&nbsp;1&nbsp;kWh.
+      Panels face south with no shade. Auto tilt equals the latitude of the place.</p>
+    <p>Recorded weather is a satellite and model record of the area, not a sensor at the site.
+      Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
+  </footer>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
