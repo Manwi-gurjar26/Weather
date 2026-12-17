@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { estimate, hourlyCsv, monthlyUnits, pastYear } from './lib/estimate.js';
 import { STATES, findPlaces } from './lib/places.js';
 import { addDays, istDate } from './lib/solar.js';
@@ -109,6 +109,11 @@ export function createApp({ weather, now = Date.now }) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url)));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error; // the file is optional
+  }
   const port = Number(process.env.PORT ?? 4780);
   const weather = createWeather({
     apiKey: process.env.OPEN_METEO_API_KEY,

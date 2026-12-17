@@ -5,12 +5,14 @@ electricity the panels make.
 
 ## Run
 
-Needs Node.js 20 or later. There is nothing to install.
+Needs Node.js 20.12 or later. There is nothing to install.
 
 ```
 npm start        # then open http://localhost:4780
 npm test
 ```
+
+Settings go in a file called `.env` next to `server.js`, one `NAME=value` per line; git ignores it.
 
 `PORT` changes the port. `VISUAL_CROSSING_API_KEY` is optional: without it the free no-key service is
 used, which allows commercial use within limits it does not publish. `OPEN_METEO_API_KEY` switches to Open-Meteo's paid service, which commercial
