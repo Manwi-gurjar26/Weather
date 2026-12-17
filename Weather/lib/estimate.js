@@ -4,6 +4,7 @@ import {
   HALF_HOURS, addDays, dayProfile, dayReadings, istDate, istMs, istTime,
   pastYears, power, sameDayIn, spread, unitsOf, weatherAt,
 } from './solar.js';
+import { WeatherError } from './weather.js';
 
 const FORECAST_DAYS = 15; // the furthest day ahead Open-Meteo forecasts
 const USUAL_YEARS = 5;
@@ -68,34 +69,40 @@ async function usualWeather(weather, plant, date, time, today) {
   };
 }
 
-/** One day's actual or forecast weather, or null when the source has gaps that day. */
-async function dayWeather(weather, plant, date, time, kind) {
-  const readings = await weather.readings(kind, plant, date, date);
+/** One day's weather and output from these readings, or null when they have gaps that day. */
+function dayFrom(source, readings, plant, date, time) {
   const hours = dayReadings(readings, date);
   const profile = dayProfile(readings, date, plant.kwp);
   const now = weatherAt(readings, istMs(date, time));
   if (!hours || !profile || !now) return null;
   return {
-    now: { ...now, kw: power(plant.kwp, now.sun), text: WEATHER_CODES[now.code] ?? 'Unknown' },
+    source,
+    now: { ...now, kw: power(plant.kwp, now.sun), text: now.text ?? WEATHER_CODES[now.code] ?? 'Unknown' },
     units: unitsOf(hours, plant.kwp),
     profile,
   };
 }
 
-async function recordedWeather(weather, plant, date, time, today) {
-  const found = await dayWeather(weather, plant, date, time, 'archive');
+/** Visual Crossing's answer for the day; Open-Meteo's when that fails or has gaps. */
+async function dayWeather(weather, plant, date, time, today) {
+  const main = await weather.singleDay(plant, date).catch((error) => {
+    if (error instanceof WeatherError) return [];
+    throw error;
+  });
+  const found = dayFrom('Visual Crossing', main, plant, date, time);
+  if (found) return found;
+  const openMeteo = async (kind) =>
+    dayFrom('Open-Meteo', await weather.readings(kind, plant, date, date), plant, date, time);
+  if (date >= today) return openMeteo('forecast');
   // The archive can run a few days late; the forecast service keeps recent days too.
-  if (found || date < addDays(today, -30)) return found;
-  return dayWeather(weather, plant, date, time, 'forecast');
+  return (await openMeteo('archive')) ?? (date < addDays(today, -30) ? null : openMeteo('forecast'));
 }
 
 export async function estimate(weather, plant, date, time, nowMs = Date.now()) {
   const today = istDate(nowMs);
   let mode = modeFor(date, nowMs);
 
-  let dayPromise = null;
-  if (mode === 'recorded') dayPromise = recordedWeather(weather, plant, date, time, today);
-  if (mode === 'forecast') dayPromise = dayWeather(weather, plant, date, time, 'forecast');
+  const dayPromise = mode === 'estimate' ? null : dayWeather(weather, plant, date, time, today);
   const usualPromise = usualWeather(weather, plant, date, time, today).catch((error) => {
     if (mode === 'estimate') throw error;
     return null; // here the past years are only a comparison
@@ -116,6 +123,7 @@ export async function estimate(weather, plant, date, time, nowMs = Date.now()) {
   };
   return {
     mode,
+    source: day?.source ?? 'Open-Meteo',
     date,
     time,
     kwp: plant.kwp,

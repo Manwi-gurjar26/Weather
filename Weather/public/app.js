@@ -170,8 +170,10 @@ async function resolvePlace() {
 
 function modeText(result) {
   const { usual } = result;
-  if (result.mode === 'forecast') return ['Forecast', 'It can change, so check again closer to the date.'];
-  if (result.mode === 'recorded') return ['Recorded', 'This is the weather on record for this day.'];
+  if (result.mode === 'forecast') {
+    return ['Forecast', `From ${result.source}. It can change, so check again closer to the date.`];
+  }
+  if (result.mode === 'recorded') return ['Recorded', `The weather on record for this day, from ${result.source}.`];
   const day = dateText(result.date, { day: 'numeric', month: 'long' });
   return ['Estimate',
     `No one can forecast a single day this far ahead. This is the average of ${usual.days} days around ${day} in ${usual.fromYear}–${usual.toYear}.`];
@@ -181,8 +183,8 @@ function skyIcon(text, time, power) {
   if (/thunder/i.test(text)) return 'storm';
   if (/rain|shower|drizzle/i.test(text)) return 'rain';
   if (/fog/i.test(text)) return 'fog';
-  if (/partly/i.test(text)) return 'part';
-  if (/cloudy|snow/i.test(text)) return 'cloud';
+  if (/part/i.test(text)) return 'part';
+  if (/cloudy|overcast|snow/i.test(text)) return 'cloud';
   return power < 0.0005 && (time < '08:00' || time > '16:00') ? 'moon' : 'sun';
 }
 

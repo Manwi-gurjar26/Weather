@@ -35,7 +35,9 @@ export function weatherAt(readings, ms) {
     out[field] = before[field] + (after[field] - before[field]) * share;
   }
   out.rain = after.rain ?? 0;
-  out.code = (share < 0.5 ? before : after).code;
+  const nearest = share < 0.5 ? before : after;
+  out.code = nearest.code;
+  out.text = nearest.text;
   return out;
 }
 

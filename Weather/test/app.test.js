@@ -5,6 +5,7 @@ import { findPlaces } from '../lib/places.js';
 import {
   HOUR, dayReadings, istDate, istMs, istTime, pastYears, power, sameDayIn, spread, weatherAt,
 } from '../lib/solar.js';
+import { cleanHour, onPanel, panelHour } from '../lib/sun.js';
 import { WeatherError, createWeather } from '../lib/weather.js';
 import { createApp } from '../server.js';
 
@@ -15,8 +16,26 @@ const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6,
 // Fake sun: rises in a straight line to 1000 W/m² at 12:30 IST (07:00 GMT), zero 5 hours either side.
 const sunAt = (ms) => Math.max(0, 1000 - Math.abs(((ms / HOUR) % 24) - 7) * 200);
 
-function fakeFetch({ calls = [], gap = null } = {}) {
+// Fake Visual Crossing: sun on flat ground is `share` of the clean-air light, `late` hours late.
+function timeline(url, { share, late = 0, dawn = 0, source = 'fcst' }) {
+  const [from, to] = url.pathname.split('/').slice(-2);
+  const hours = [];
+  for (let t = Date.parse(from); t < Date.parse(to) + 24 * HOUR; t += HOUR) {
+    hours.push({
+      datetimeEpoch: t / 1000, temp: 21, humidity: 40, cloudcover: 10, windspeed: 5, precip: 0,
+      conditions: 'Partially cloudy', source,
+      solarradiation: Math.max(share * cleanHour(t - late * HOUR, PLANT), istTime(t) === '07:30' ? dawn : 0),
+    });
+  }
+  return Response.json({ days: [{ hours }] });
+}
+
+// Without `crossing`, Visual Crossing is over its limit and Open-Meteo answers.
+function fakeFetch({ calls = [], gap = null, crossing = null } = {}) {
   return async (url) => {
+    if (url.host === 'weather.visualcrossing.com') {
+      return crossing ? timeline(url, crossing) : new Response('limit', { status: 429 });
+    }
     calls.push(url);
     const q = url.searchParams;
     const times = [];
@@ -119,6 +138,39 @@ test('forecast: the peak lands at 12:30 IST and the day adds up', async () => {
   near(result.units, power(5.5, 5000)); // a triangle 10 hours wide and 1000 high
   assert.equal(result.usual.days, 35);
   assert.equal(result.profile.length, 48);
+});
+
+test('tilted panels: more winter sun, less summer sun, nothing at night', () => {
+  const flat = { ...PLANT, tilt: 0 };
+  const noon = (date) => istMs(date, '12:25');
+  const gain = (date) => onPanel(noon(date), PLANT, 0.8) / onPanel(noon(date), flat, 0.8);
+  assert.ok(gain('2026-12-21') > 1.3 && gain('2026-12-21') < 1.6);
+  assert.ok(gain('2026-06-21') < 1);
+  near(panelHour(noon('2026-12-21'), flat, 0.7), 0.7 * cleanHour(noon('2026-12-21'), flat));
+  assert.equal(onPanel(istMs('2026-12-21', '22:00'), PLANT, 0.7), 0);
+});
+
+test('a single day comes from Visual Crossing', async () => {
+  const day = (crossing, date = '2026-12-17') =>
+    estimate(fake({ crossing }), PLANT, date, '12:30', NOW);
+  const result = await day({ share: 0.6 });
+  assert.deepEqual([result.mode, result.source, result.now.text, result.now.temp],
+    ['forecast', 'Visual Crossing', 'Partially cloudy', 21]);
+  near(result.now.kw, power(5.5, onPanel(istMs('2026-12-17', '12:30'), PLANT, 0.6)));
+  // Too much sun in the first minutes after sunrise must not become a jump in output.
+  const eager = await day({ share: 0.6, dawn: 30 });
+  assert.ok(eager.profile.find((p) => p.time === '07:30').kw < 0.3);
+  assert.equal((await day({ share: 0.6, source: 'obs' }, '2025-12-25')).mode, 'recorded');
+  // Its long-term averages are not a forecast.
+  assert.equal((await day({ share: 0.6, source: 'stats' })).source, 'Open-Meteo');
+});
+
+test('Visual Crossing sun that runs late is put back under the real sun', async () => {
+  const at = (late) =>
+    estimate(fake({ crossing: { share: 0.6, late } }), PLANT, '2026-12-25', '12:00', NOW);
+  const [right, late] = [await at(0), await at(1)];
+  assert.ok(Math.abs(late.now.kw / right.now.kw - 1) < 0.01, `${late.now.kw} ${right.now.kw}`);
+  assert.ok(Math.abs(late.units / right.units - 1) < 0.01);
 });
 
 test('far dates use past years, never the forecast', async () => {

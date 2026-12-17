@@ -12,16 +12,22 @@ npm start        # then open http://localhost:4780
 npm test
 ```
 
-`PORT` changes the port. `OPEN_METEO_API_KEY` switches to Open-Meteo's paid service, which commercial
+`PORT` changes the port. `VISUAL_CROSSING_API_KEY` is optional: without it the free no-key service is
+used, which allows commercial use within limits it does not publish. `OPEN_METEO_API_KEY` switches to Open-Meteo's paid service, which commercial
 use requires; the plan must include past weather.
 
 ## Where the weather comes from
 
 | Date | Shown as | Source |
 | --- | --- | --- |
-| Before today | Recorded | Open-Meteo archive |
-| Today to 15 days ahead | Forecast | Open-Meteo forecast |
-| Later | Estimate | Average of the same week in the last 5 years (35 days) |
+| Before today | Recorded | Visual Crossing |
+| Today to 14 days ahead | Forecast | Visual Crossing |
+| 15 days ahead | Forecast | Open-Meteo |
+| Later | Estimate | Open-Meteo: average of the same week in the last 5 years (35 days) |
+
+When Visual Crossing fails, reaches its limit or has gaps, Open-Meteo answers; the page names the source.
+The usual range, the last 12 months, the CSV and city search always use Open-Meteo, because Visual
+Crossing counts every hour of past weather as a record: a year is 8,760, against 1,000 free a day.
 
 The "usual range" is the range that 8 of those 35 days in 10 fall in.
 
@@ -34,10 +40,15 @@ The "usual range" is the range that 8 of those 35 days in 10 fall in.
 latitude of the place unless one is entered. ADR-124 uses sun on flat ground instead, so KiloWattX
 screens show less in winter; enter tilt 0 to compare.
 
+Visual Crossing gives sun on flat ground for free and sun on a tilted panel only on paid plans, so
+`lib/sun.js` works out the tilt. Over a year it is within about 3% of Open-Meteo's own tilted values.
+From 3 days ahead, Visual Crossing's hourly sun runs over half an hour late, so only its total for the
+day is used, spread over the hours by the height of the sun.
+
 ## Time zone
 
-Weather is requested in GMT and converted here. When asked for `Asia/Kolkata`, Open-Meteo labels its
-hourly readings 30 minutes early (checked December 2026).
+Weather is requested in GMT and converted here. When asked for Indian time, both services label
+their hourly readings 30 minutes off (checked December 2026).
 
 ## API
 

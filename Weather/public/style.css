@@ -1,4 +1,4 @@
-/* Look and feel follow KiloWattX: Manrope, lime #C9ED47, warm off-white, ink. */
+/* Look and feel follow KiloWattX: Manrope, warm off-white, ink, one calm green for data. */
 @font-face {
   font-family: Manrope;
   src: url("/manrope.woff2") format("woff2");
@@ -7,8 +7,6 @@
 }
 :root {
   color-scheme: light dark;
-  --lime: #c9ed47;
-  --ink: #1b1e1f;
   --page: #f7f8f5;
   --surface: #ffffff;
   --text: #1b1e1f;
@@ -47,7 +45,7 @@ h2 { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.03e
 .lead { margin-top: 8px; color: var(--text-2); font-size: 17px; }
 
 main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 32px; }
-form, #history, .weather, #placeholder { background: var(--surface); border-radius: 24px; }
+form, .output, #history, .weather, #placeholder { background: var(--surface); border-radius: 24px; }
 
 /* Form */
 form { padding: 24px; display: grid; gap: 24px; }
@@ -89,9 +87,7 @@ button:active { transform: scale(.98); }
 #source { margin-top: 10px; max-width: 68ch; font-size: 15px; color: var(--text-2); text-wrap: pretty; }
 #mode { display: inline-block; margin-right: 4px; padding: 1px 10px; border-radius: 6px; background: var(--text); color: var(--page); font-weight: 700; font-size: 14px; }
 
-/* The lime card keeps its colours in dark mode; the chart inside is drawn in ink. */
-.output { --text: var(--ink); --text-2: #3f4636; --line: rgb(27 30 31 / .15); --control: rgb(27 30 31 / .6); --series: var(--ink); --surface: var(--lime);
-  color: var(--ink); background: var(--lime); border-radius: 28px; padding: 28px 28px 16px; margin-top: 20px; }
+.output { padding: 28px 28px 16px; margin-top: 20px; }
 .figures { display: flex; flex-wrap: wrap; gap: 20px 72px; }
 .figures dt { font-weight: 600; }
 .number { font-size: clamp(44px, 6vw, 68px); line-height: 1.05; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
@@ -159,7 +155,7 @@ footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; margin-t
   h1 { margin-top: 20px; }
   main { margin-top: 24px; }
   form { padding: 20px; border-radius: 20px; }
-  .output { padding: 20px 16px 8px; border-radius: 22px; }
+  .output { padding: 20px 16px 8px; border-radius: 20px; }
   .figures { gap: 16px 32px; }
   .number { font-size: 40px; }
   .weather { grid-template-columns: 1fr 1fr; padding: 20px; border-radius: 20px; }

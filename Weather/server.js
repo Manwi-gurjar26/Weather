@@ -110,6 +110,9 @@ export function createApp({ weather, now = Date.now }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const port = Number(process.env.PORT ?? 4780);
-  const weather = createWeather({ apiKey: process.env.OPEN_METEO_API_KEY });
+  const weather = createWeather({
+    apiKey: process.env.OPEN_METEO_API_KEY,
+    visualCrossingKey: process.env.VISUAL_CROSSING_API_KEY,
+  });
   createApp({ weather }).listen(port, '127.0.0.1', () => console.log(`Open http://localhost:${port}`));
 }
