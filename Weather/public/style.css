@@ -29,6 +29,7 @@
   }
 }
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--text); font: 500 16px/1.5 Manrope, system-ui, sans-serif; letter-spacing: -.01em; }
 h1, h2, h3, p, dl, dd { margin: 0; }
@@ -91,7 +92,7 @@ button:active { transform: scale(.98); }
 .figures { display: flex; flex-wrap: wrap; gap: 20px 72px; }
 .figures dt { font-weight: 600; }
 .number { font-size: clamp(44px, 6vw, 68px); line-height: 1.05; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
-.number span { font-size: .42em; letter-spacing: -.02em; }
+.number small { font-size: .42em; letter-spacing: -.02em; }
 .usual { margin-top: 4px; font-size: 14px; color: var(--text-2); }
 .legend { margin-top: 28px; }
 
@@ -163,6 +164,34 @@ footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; margin-t
   #history { padding: 20px 16px 8px; border-radius: 20px; }
   footer { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) {
+
+/* Motion. Charts: "fresh" is the first drawing of a result, "seen" once it is on screen. */
+.fresh .curve { animation: draw .85s ease-in-out backwards; }
+.fresh .band { animation: appear .85s ease-out backwards; }
+.fresh .chosen, .fresh .value { animation: appear .3s .65s ease-out backwards; }
+.fresh .dot { transform-box: fill-box; transform-origin: center; animation: pop .35s .65s cubic-bezier(.3, 1.6, .6, 1) backwards; }
+.fresh .bar { transform-box: fill-box; transform-origin: bottom; animation: grow .5s calc(var(--i) * 40ms) cubic-bezier(.2, .7, .2, 1) backwards; }
+.fresh:not(.seen) * { animation-play-state: paused; }
+@keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(0); } }
+@keyframes grow { from { transform: scaleY(0); } }
+
+.sky svg { overflow: visible; }
+.rays { transform-box: view-box; transform-origin: center; animation: turn 24s linear infinite; }
+.sway { transform-box: view-box; transform-origin: center; animation: sway 4s ease-in-out infinite alternate; }
+.drift { animation: drift 3s ease-in-out infinite alternate; }
+.drift.back { animation-direction: alternate-reverse; }
+.drop { animation: fall 1.2s linear infinite; }
+.drop:nth-of-type(3) { animation-delay: -.4s; }
+.drop:nth-of-type(4) { animation-delay: -.8s; }
+.bolt { animation: flash 3s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes sway { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes drift { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@keyframes fall { 0% { opacity: 0; transform: translate(1px, -3px); } 35%, 65% { opacity: 1; } 100% { opacity: 0; transform: translate(-1px, 3px); } }
+@keyframes flash { 0%, 78%, 100% { opacity: 1; } 84% { opacity: .15; } }
+
+@media print, (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }

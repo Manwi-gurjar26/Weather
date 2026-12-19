@@ -55,6 +55,57 @@ function fillTable(table, head, rows) {
   table.replaceChildren(thead, tbody);
 }
 
+// ---------- motion ----------
+
+const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function rise(nodes) {
+  if (isCalm()) return;
+  nodes.forEach((node, i) => node.animate(
+    [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 450, delay: i * 80, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' },
+  ));
+}
+
+const counting = new WeakMap();
+
+/** Counts up to `value`. Screen readers get only the final number. */
+function countUp(node, value, unit) {
+  cancelAnimationFrame(counting.get(node));
+  const final = round(value);
+  const decimals = final.split('.')[1]?.length ?? 0;
+  const spoken = document.createElement('span');
+  const seen = document.createElement('span');
+  const digits = document.createTextNode(final);
+  const small = document.createElement('small');
+  spoken.className = 'hidden-text';
+  spoken.textContent = `${final} ${unit}`;
+  seen.setAttribute('aria-hidden', 'true');
+  small.textContent = unit;
+  seen.append(digits, ' ', small);
+  node.style.width = '';
+  node.replaceChildren(spoken, seen);
+  if (isCalm() || !(value > 0)) return;
+
+  node.style.width = `${node.getBoundingClientRect().width}px`; // keeps the number beside it still
+  let start;
+  const step = (time) => {
+    start ??= time;
+    const done = Math.min(1, (time - start) / 900);
+    if (done === 1) {
+      digits.data = final;
+      node.style.width = '';
+      return;
+    }
+    digits.data = (value * (1 - (1 - done) ** 3)).toLocaleString('en-IN', {
+      minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+    });
+    counting.set(node, requestAnimationFrame(step));
+  };
+  digits.data = (0).toLocaleString('en-IN', { minimumFractionDigits: decimals });
+  counting.set(node, requestAnimationFrame(step));
+}
+
 // ---------- city search ----------
 
 let matches = [];
@@ -190,17 +241,11 @@ function skyIcon(text, time, power) {
 
 function skyPicture(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
   svg.setAttribute('aria-hidden', 'true');
-  use.setAttribute('href', `#sky-${name}`);
-  svg.append(use);
+  svg.setAttribute('viewBox', '0 0 32 32');
+  // Copied rather than <use>d, so that style.css can move the parts.
+  svg.append(...$(`sky-${name}`).cloneNode(true).childNodes);
   return svg;
-}
-
-function showNumber(node, number, unit) {
-  const span = document.createElement('span');
-  span.textContent = unit;
-  node.replaceChildren(`${number} `, span);
 }
 
 function showResult(result) {
@@ -211,8 +256,6 @@ function showResult(result) {
   })}, ${result.time}`;
   [$('mode').textContent, $('mode-text').textContent] = modeText(result);
   $('kw-label').textContent = `At ${result.time}`;
-  showNumber($('kw'), round(now.kw), 'kW');
-  showNumber($('units'), round(result.units), 'units');
 
   const years = usual && `${usual.fromYear}–${usual.toYear}`;
   $('kw-usual').textContent = now.kw < 0.0005 ? 'No sun on the panels at this time.'
@@ -254,6 +297,9 @@ function showResult(result) {
     }));
   $('placeholder').hidden = true;
   $('result').hidden = false;
+  countUp($('kw'), now.kw, 'kW');
+  countUp($('units'), result.units, 'units');
+  rise([...$('result').children]);
   dayChart($('day-chart'), result.profile, { time: result.time, kw: now.kw }, kw);
   fillTable($('day-table'), ['Time', line, ...(usual ? ['Usual range'] : [])],
     result.profile.map((p) => [p.time, kw(p.kw), ...(usual ? [kw(p.low, p.high)] : [])]));
@@ -274,6 +320,7 @@ function showHistory(months, query) {
     `These panels would have made about ${round(total)} units from ${shown[0].label} to ${shown.at(-1).label}.`;
   $('csv').href = `/api/history.csv?${query}`;
   $('history').hidden = false;
+  rise([$('history')]);
   yearChart($('year-chart'), shown, kwh);
   fillTable($('year-table'), ['Month', 'Electricity', 'Per day', 'Average temperature'],
     months.map((m, i) => (m.units == null
@@ -307,8 +354,7 @@ async function run({ scroll = false } = {}) {
     showResult(result);
     $('result').classList.remove('loading');
     if (scroll && $('result').getBoundingClientRect().top > innerHeight / 2) {
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      $('result').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+      $('result').scrollIntoView({ behavior: isCalm() ? 'auto' : 'smooth' });
     }
     const months = await getJson(`/api/history?${plant}`);
     if (number === runNumber) showHistory(months, plant);

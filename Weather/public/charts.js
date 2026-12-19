@@ -1,4 +1,5 @@
 // Two small SVG charts. Each redraws itself when its box changes width.
+// The first drawing is animated (see "Motion" in style.css), later ones are not.
 
 const SVG = 'http://www.w3.org/2000/svg';
 const observers = new WeakMap();
@@ -11,13 +12,27 @@ function add(parent, tag, attributes = {}, text) {
   return node;
 }
 
+/** Animations wait until the chart is on screen: the months are often below the fold. */
+const onScreen = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    target.classList.add('seen');
+    onScreen.unobserve(target);
+  }
+}, { threshold: 0.3 });
+
 function drawOnResize(box, draw) {
   observers.get(box)?.disconnect();
   let width = 0;
   const observer = new ResizeObserver(() => {
     if (box.clientWidth && box.clientWidth !== width) {
+      const first = !width;
       width = box.clientWidth;
       draw(width);
+      if (first) {
+        box.firstChild.classList.add('fresh');
+        onScreen.observe(box.firstChild);
+      }
     }
   });
   observer.observe(box);
@@ -87,7 +102,7 @@ export function dayChart(box, points, chosen, format) {
       const back = [...shown].reverse();
       add(svg, 'path', { class: 'band', d: `M${path(shown, (p) => p.high)}L${path(back, (p) => p.low)}Z` });
     }
-    add(svg, 'path', { class: 'curve', d: `M${path(shown, (p) => p.kw)}` });
+    add(svg, 'path', { class: 'curve', pathLength: 1, d: `M${path(shown, (p) => p.kw)}` });
 
     const at = hour(chosen.time);
     if (at >= 4 && at <= 20) {
@@ -143,11 +158,12 @@ export function yearChart(box, months, format) {
       const left = middle - barWidth / 2;
       const top = y(m.units);
       const r = Math.min(4, plot.bottom - top);
-      add(svg, 'path', {
+      const bar = add(svg, 'path', {
         class: 'bar',
         'pointer-events': 'none',
         d: `M${left},${plot.bottom}V${top + r}q0,${-r} ${r},${-r}h${barWidth - 2 * r}q${r},0 ${r},${r}V${plot.bottom}Z`,
       });
+      bar.style.setProperty('--i', i);
       const show = () => showTip(middle, format(m.units), [m.label, ...m.lines]);
       const hide = () => { tip.hidden = true; };
       hit.addEventListener('pointerenter', show);
